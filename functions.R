@@ -89,7 +89,7 @@ phi_k = function(x, omega = 0, theta = 1){
 
 # Composite trapezoidal rule
 trapezoid_weights = function(p.eval){
-  1/p.eval * c(1/2,rep(1,times = p.eval -2),1/2) 
+  1/(p.eval - 1) * c(1/2,rep(1,times = p.eval -2),1/2) 
 }
 
 # Composite Simpson rule
@@ -97,7 +97,7 @@ simpson_weights = function(p.eval){
   p = p.eval - 1
   if(p %% 2 != 0){stop("p.eval-1 must be even")}
   w = rep(c(4,2), length.out = p - 1)
-  1/(3*p.eval) * c(1, w, 1)
+  1/(3*p) * c(1, w, 1)
 }
 
 
@@ -198,6 +198,56 @@ h.optim.cov = function(N, n, p, p.eval, h.seq,
 
 
 
+
+
+
+
+# Cross validation for bivariate local polynomial estimator 
+
+cv.sim.cov = function(N, n, p, h.seq, 
+                      K = 5, m = 1, w.parallel = T, 
+                      f, r.process, process.arg, eps.arg){
+  
+  x.design = 0:p/p
+  
+  grp   = sample(rep(1:K, ceiling(n/K)), n)
+  folds = lapply(1:K, function(kk){
+                        test = which(grp == kk)
+                        list(test = test, train = setdiff(1:n, test)) })
+
+  
+  w.h.list = lapply(h.seq, function(h){ local.polynomial.weights(p + 1, h, p.eval = p + 1, m = m, parallel = w.parallel, parallel.environment = F, grid.type = "less") })
+  
+  
+  mean_sup = future_sapply(1:N, function(r){
+      
+      Y = FDA_observation(n, x.design, f, r.process = r.process, process.arg = process.arg, eps.arg = eps.arg)
+      
+      test.Kfold   = lapply(folds, function(f) matrix(observation.transformation(Y[f$test,  , drop = FALSE], grid.type = "full"), p + 1, p + 1 ) )  
+      train.Kfold  = lapply(folds, function(f)        observation.transformation(Y[f$train, , drop = FALSE], grid.type = "less")     )   
+      
+      sapply(w.h.list, function(w_h){ mean(sapply(1:K, function(k){ max(abs((test.Kfold[[k]] - eval_weights(w_h, train.Kfold[[k]]))[!as.logical(diag(p))]))} ) )} ) 
+      
+    }, future.seed = TRUE)   
+    
+  mean_sup = t(mean_sup)
+    
+  return(h.seq[apply(mean_sup, 1, which.min)])
+    
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
 ### Multiplier Bootstrap
 
 
@@ -219,7 +269,7 @@ mb.PCBF = function(N, sample, list.weights, cov.est, quadrature = "trapezoidal",
     result.est  = eigen( diag(sqrt(quad.w)) %*% cov.est  %*% diag(sqrt(quad.w)), symmetric = T) 
     eig.val.est = result.est$values[1:k.max]
     eig.vec.est = result.est$vectors[,1:k.max] * sqrt(quad.w) 
-    eig.vec.est = as.matrix(cov.est   %*% ( eig.vec.est  %*% diag(1/eig.val.est)) ) 
+    eig.vec.est = as.matrix(cov.est   %*% ( eig.vec.est  %*% diag(1/eig.val.est, k.max)) ) 
     
     #multiplier bootstrap repetition
     sample.mb = future_replicate(N, {
@@ -254,17 +304,19 @@ mb.PCBF = function(N, sample, list.weights, cov.est, quadrature = "trapezoidal",
         if(is.na(m)){m = p - 1}
         map = ((1:p) - 1) %% m + 1
         
-        sample.means.base = vapply(1:m,function(g) mean(unlist(sample[, which(map == g)]), na.rm = T),numeric(1))
-        sample.means = sample.means.base[map]
+        sample.means = vapply(1:m,function(g) mean(unlist(sample[, which(map == g)]), na.rm = T),numeric(1))[map]
         
       }else{
         sample.means = colMeans(sample, na.rm = T)  
       }
       
+      # centered observations for multiplier bootstrap
+      sample = sweep(as.matrix(sample), 2, sample.means)
+      
       # lag 0 kernel terms #####################################################################################################################################
       sample.2    = do.call(cbind, lapply( lapply(1:n, function(i) tcrossprod(unlist( sample[i,]), unlist(sample[i,])) ), as.vector)) 
       multipliers = do.call(cbind,lapply(1:n, function(i)as.vector(tcrossprod(g_n[i] * (numeric(p) + 1), numeric(p) + 1))))                                         
-      Z           = (sample.2 - as.vector(tcrossprod(sample.means))) * multipliers   
+      Z           = (sample.2) * multipliers   
       
       Z.mean =  Z |>
         apply(1, function(x){
@@ -296,8 +348,8 @@ mb.PCBF = function(N, sample, list.weights, cov.est, quadrature = "trapezoidal",
           multipliers.1 = do.call(cbind,lapply(1:(n - abs(b)), function(i)as.vector(tcrossprod(g_n[i] * (numeric(p) + 1), numeric(p) + 1))))
           multipliers.2 = do.call(cbind,lapply((abs(b)+1):n,   function(i)as.vector(tcrossprod(g_n[i] * (numeric(p) + 1), numeric(p) + 1))))
           
-          Z1 = ( sample1.lag - as.vector(tcrossprod(sample.means)) ) * multipliers.1      
-          Z2 = ( sample2.lag - as.vector(tcrossprod(sample.means)) ) * multipliers.2                                           
+          Z1 = ( sample1.lag ) * multipliers.1      
+          Z2 = ( sample2.lag ) * multipliers.2                                           
           
           Z1.mean =  Z1 |>
             apply(1, function(x){
@@ -329,14 +381,15 @@ mb.PCBF = function(N, sample, list.weights, cov.est, quadrature = "trapezoidal",
       }
       
       #calculating PCBF and eigenvalue
+      cov.mb     = cov.est + cov.mb
       result.mb  = eigen( diag(sqrt(quad.w)) %*% cov.mb  %*% diag(sqrt(quad.w)), symmetric = T) 
       eig.val.mb = result.mb$values[1:k.max]
       eig.vec.mb = result.mb$vectors[,1:k.max] * sqrt(quad.w)
       sgn        = sign(diag(crossprod(eig.vec.mb, eig.vec.est)))
-      eig.vec.mb = cov.mb  %*%  ( eig.vec.mb  %*% diag(1/eig.val.mb) %*% diag(sgn) )
+      eig.vec.mb = cov.mb  %*%  ( eig.vec.mb  %*% diag(1/eig.val.mb, k.max) %*% diag(sgn, k.max) )
       
       
-      list(eig.value = eig.val.mb, PCBF = eig.vec.mb / sqrt(colSums(eig.vec.mb^2 * trapezoid_weights(p.eval) )) )
+      list(eig.value = eig.val.mb, PCBF = eig.vec.mb )
       
     }, future.seed = T)
     
