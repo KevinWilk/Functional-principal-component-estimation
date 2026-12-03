@@ -30,6 +30,14 @@ lr.Gamma.d.month = lapply(1:12, function(m) {lr.cov  = Reduce(`+`,lapply(1:(max.
 return(lr.cov)})
 
 
+lr.Gamma.d.month.NoBartlett = lapply(1:12, function(m) {lr.cov  = Reduce(`+`,lapply(1:(max.lag[m,2]+1),  
+                                                                         function(j){if(j >= 2){
+                                                                           (list.Gamma.d[[m]][[j]][start.24:end.24,start.24:end.24]+t(list.Gamma.d[[m]][[j]][start.24:end.24,start.24:end.24]))
+                                                                         }else{list.Gamma.d[[m]][[j]][start.24:end.24,start.24:end.24]} 
+                                                                         }))
+return(lr.cov)})
+
+
 # Loading data set of Berlin 2000 - 2025 from Wilk and Holzmann (2026)
 tmp          = tempfile(fileext = ".RData")
 download.file("https://raw.githubusercontent.com/KevinWilk/Beyond-average-warming/main/weather%20temperature/data%20sets/Berlin.RData",
