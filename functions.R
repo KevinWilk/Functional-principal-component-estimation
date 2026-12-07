@@ -251,8 +251,8 @@ k.fold.cv.cov = function(sample, h.seq, deg = 1, K = 5, w.parallel = F){
 
     max_diff = do.call(cbind,future_lapply(1:K, function(kk) {
 
-      test_grp     = matrix(observation.transformation(Y[grp == kk,], grid.type = "full"), p , p ) 
-      train_grp    =        observation.transformation(Y[grp != kk,], grid.type = "less") 
+      test_grp     = matrix(observation.transformation(sample[grp == kk,], grid.type = "full"), p , p ) 
+      train_grp    =        observation.transformation(sample[grp != kk,], grid.type = "less") 
       pred         = eval_weights(w_h, train_grp)
       max(abs((test_grp - pred)[!as.logical(diag(p))]))}))
     
