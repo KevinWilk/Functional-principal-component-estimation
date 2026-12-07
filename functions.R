@@ -238,7 +238,6 @@ cv.sim.cov = function(N, n, p, h.seq,
 }
 
 
-# K-Fold hv-block cross validation for bivariate local polynomial estimator 
 
 k.fold.cv.cov = function(sample, h.seq, deg = 1, K = 5, w.parallel = F){
   
