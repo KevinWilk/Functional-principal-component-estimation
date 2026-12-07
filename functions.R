@@ -201,8 +201,9 @@ h.optim.cov = function(N, n, p, p.eval, h.seq,
 
 
 
-
-# Cross validation for bivariate local polynomial estimator 
+#############################################################
+# Cross validation for bivariate local polynomial estimator #
+#############################################################
 
 cv.sim.cov = function(N, n, p, h.seq, 
                       K = 5, m = 1, w.parallel = T, 
@@ -237,8 +238,31 @@ cv.sim.cov = function(N, n, p, h.seq,
 }
 
 
+# K-Fold hv-block cross validation for bivariate local polynomial estimator 
 
+k.fold.cv.cov = function(sample, h.seq, deg = 1, K = 5, w.parallel = F){
+  
+  p = dim(sample)[2] 
+  n = dim(sample)[1] 
+  
+  grp     = sample(rep(1:K, ceiling(n/K)), n)
+  
+  help = function(h){
+    w_h = local_polynomial_weights(p, h, p.eval = p, m = deg, parallel = w.parallel, parallel.environment = F)
 
+    max_diff = do.call(cbind,future_lapply(1:K, function(kk) {
+
+      test_grp     = matrix(observation.transformation(Y[grp == kk,], grid.type = "full"), p , p ) 
+      train_grp    =        observation.transformation(Y[grp != kk,], grid.type = "less") 
+      pred         = eval_weights(w_h, train_grp)
+      max(abs((test_grp - pred)[!as.logical(diag(p))]))}))
+    
+    mean(max_diff)}
+  
+  mean_sup = mean_sup = sapply(h.seq, help)
+
+  return(h.seq[max(which(mean_sup == min(mean_sup)))])
+}
 
 
 
