@@ -227,7 +227,7 @@ cv.sim.cov = function(N, n, p, h.seq,
       test.Kfold   = lapply(folds, function(f) matrix(observation.transformation(Y[f$test,  , drop = FALSE], grid.type = "full"), p + 1, p + 1 ) )  
       train.Kfold  = lapply(folds, function(f)        observation.transformation(Y[f$train, , drop = FALSE], grid.type = "less")     )   
       
-      sapply(w.h.list, function(w_h){ mean(sapply(1:K, function(k){ max(abs((test.Kfold[[k]] - eval_weights(w_h, train.Kfold[[k]]))[!as.logical(diag(p))]))} ) )} ) 
+      sapply(w.h.list, function(w_h){ mean(sapply(1:K, function(k){ max(abs((test.Kfold[[k]] - eval_weights(w_h, train.Kfold[[k]]))[!as.logical(diag(p + 1))]))} ) )} ) 
       
     }, future.seed = TRUE)   
     
