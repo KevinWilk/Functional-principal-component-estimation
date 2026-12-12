@@ -27,7 +27,6 @@ source("functions.R")
 
 
 
-
 #########################################################################
 #########################################################################
 #####                                  ##################################
@@ -82,21 +81,28 @@ Y = FDA_observation(n, x.design, f = mu, r.process = OU, process.arg = list(alph
 # estimate pricipal compenent basis functions #
 ###############################################
 
+H = lapply(1:length(p.seq), function(l){seq(1, max(0.05,3/p.seq[l]), -0.05)})[[3]] # grid for p = 50
+
 # compute bivariate kernel weights
 options(future.globals.maxSize = 20 * 1024^3) 
 plan(multisession, workers = 20) 
 
-bw.1 = 0.65 # optimal for Simpson rule
-w.1  = local.polynomial.weights(p.seq[i]+1, bw.1, p.eval = p.eval+1, parallel = T, m = 1, del = 0, grid.type = "less",   eval.type = "full", parallel.environment = F) # from Wilk and Holzmann (2026)
+bw.1 = 0.7  # oracle bandwidh: optimal sup norm bandwidth for Simpson rule
+w.1  = local.polynomial.weights(p.seq[i]+1, bw.1, p.eval = p.eval+1, parallel = T, m = 1, del = 0, grid.type = "less",   eval.type = "full", parallel.environment = F)   # from Wilk and Holzmann (2026)
 
-bw.2 = 0.25 # optimal for Simpson rule
-w.2  = local.polynomial.weights(p.seq[i]+1, bw.2, p.eval = p.eval+1, parallel = T, m = 1, del = 0, grid.type = "less",   eval.type = "full", parallel.environment = F) # from Wilk and Holzmann (2026)
+bw.2 = 0.25 # oracle bandwidh: optimal sup norm bandwidth for Simpson rule
+w.2  = local.polynomial.weights(p.seq[i]+1, bw.2, p.eval = p.eval+1, parallel = T, m = 1, del = 0, grid.type = "less",   eval.type = "full", parallel.environment = F)   # from Wilk and Holzmann (2026)
+
+# 5-fold cross validation
+bw.cv = k.fold.cv.cov(Y, h.seq = H, deg = 1, K = 5, w.parallel = T)
+w.cv  = local.polynomial.weights(p.seq[i]+1, bw.cv, p.eval = p.eval+1, parallel = T, m = 1, del = 0, grid.type = "less",   eval.type = "full", parallel.environment = F) # from Wilk and Holzmann (2026)
 
 plan(sequential)
 
 # calculate convariance matrix estimation 
-cov.est.1 = eval.weights(w.1, observation.transformation(Y, grid.type = "less")) # from Wilk and Holzmann (2026)
-cov.est.2 = eval.weights(w.2, observation.transformation(Y, grid.type = "less")) # from Wilk and Holzmann (2026)
+cov.est.1  = eval.weights(w.1,  observation.transformation(Y, grid.type = "less")) # from Wilk and Holzmann (2026)
+cov.est.2  = eval.weights(w.2,  observation.transformation(Y, grid.type = "less")) # from Wilk and Holzmann (2026)
+cov.est.cv = eval.weights(w.cv, observation.transformation(Y, grid.type = "less")) # from Wilk and Holzmann (2026)
 
 #quad.w  = trapezoid_weights(p.eval+1)
 quad.w  = simpson_weights(p.eval+1)
@@ -111,12 +117,24 @@ eig.vec2.est = result2.est$vectors[,2] * sqrt(quad.w) # quad.w (sqrt(quad.w) * v
 
 
 
+result.cv.est  = eigen( diag(sqrt(quad.w)) %*% cov.est.cv  %*% diag(sqrt(quad.w)), symmetric = TRUE) 
+eig.val.cv.est = result.cv.est$values[1:2]
+eig.vec.cv.est = result.cv.est$vectors[,1:2] * sqrt(quad.w) # quad.w (sqrt(quad.w) * v )  ,see Kress (2014) equation (12.9)
+
+
+
 # calculate for each estimator of PCBF its sign with analytical PCBF
 sign.est    = diag(sign(crossprod(sapply(omega_k_list, function(x, omega, theta){ phi_k(x , omega, theta)  }, theta = theta, x = x.eval.grid), cbind(eig.vec1.est,eig.vec2.est))))
-pcbf.est    = data.frame(cov.est.1   %*% ( eig.vec1.est  * 1/eig.val1.est * sign.est[1]), cov.est.2   %*% ( eig.vec2.est  * 1/eig.val2.est * sign.est[2])) 
-colnames(pcbf.est)  = c("1", "2")
+sign.est.cv = diag(sign(crossprod(sapply(omega_k_list, function(x, omega, theta){ phi_k(x , omega, theta)  }, theta = theta, x = x.eval.grid), cbind(eig.vec.cv.est[,1],eig.vec.cv.est[,2]))))
+
+pcbf.est    = data.frame(cov.est.1    %*% ( eig.vec1.est        * 1/eig.val1.est * sign.est[1]), 
+                         cov.est.2    %*% ( eig.vec2.est        * 1/eig.val2.est * sign.est[2])#,
+                         #cov.est.cv   %*% ( eig.vec.cv.est[,1]  * 1/eig.val.cv.est[1] * sign.est.cv[1]),
+                         #cov.est.cv   %*% ( eig.vec.cv.est[,2]  * 1/eig.val.cv.est[2] * sign.est.cv[2])
+                         )
+colnames(pcbf.est)  = c("1", "2")# ,"1.cv", "2.cv")
 pcbf.est    = pcbf.est |> pivot_longer(cols = everything(), names_to = "PCBF",values_to = "value") |> arrange(PCBF)   |> mutate(eval.grid = rep(x.eval.grid, times = 2) )
-pcbf.colors = c("1" = "red2","2" = "blue3")
+pcbf.colors = c("1" = "red2","2" = "blue3") #,"1.cv" = "grey","2.cv" = "grey")
 
 
 ###############################################
@@ -179,11 +197,8 @@ library(reticulate)
 use_condaenv("r-reticulate", required = TRUE)
 py_config()
 
-save_image(figure1 |> front_layout(), file = "Figures/estimation_covh065.png",   width = 600, height = 750)
+save_image(figure1 |> front_layout(), file = "Figures/estimation_covh07.png",   width = 600, height = 750)
 save_image(figure2 |> front_layout(),  file = "Figures/estimation_covh025.png",  width = 600, height = 750)
-
-
-
 
 
 
@@ -301,7 +316,7 @@ ggsave(paste0("Figures/optim_simpson.png"), width = 25, height = 18, units = "cm
 
 
 ######################################################
-### covariance (like in Berger and Holzmann 2025) ####
+### covariance (like in Berger and Holzmann 2026) ####
 ######################################################
 
 h.cov = data.frame()
@@ -332,7 +347,7 @@ ggplot() +
   facet_grid(. ~ k)
 
 
-ggsave(paste0("Figures/optim_covariance.png"), width = 25, height = 18, units = "cm", dpi = 300)
+ggsave(paste0("Figures/optim_covariance.png"), width = 17, height = 18, units = "cm", dpi = 300)
 
 
 
@@ -371,7 +386,7 @@ ggplot() +
   scale_y_continuous(limits = c(-0.01, 0.35)) +
   facet_grid(. ~ k)
 
-ggsave(paste0("Figures/optim_trapezoidal.png"), width = 25, height = 18, units = "cm", dpi = 300)
+ggsave(paste0("Figures/EV_optim_trapezoidal.png"), width = 25, height = 18, units = "cm", dpi = 300)
 
 #####################
 ### simpson rule ####
@@ -408,7 +423,7 @@ ggplot() +
   scale_y_continuous(limits = c(-0.01, 0.35)) +
   facet_grid(. ~ k)
 
-ggsave(paste0("Figures/optim_simpson.png"), width = 25, height = 18, units = "cm", dpi = 300)
+ggsave(paste0("Figures/EV_optim_simpson.png"), width = 25, height = 18, units = "cm", dpi = 300)
 
 
 
@@ -449,7 +464,7 @@ n.colors = c("50"  = "#F8766D", "100"  = "#A3A500", "200"  = "#00BF7D", "350"  =
 
 
 ######################################
-### Eigencector: trapezoidal rule ####
+### Eigenvector: trapezoidal rule ####
 ######################################
 
 sup.error.trap = data.frame()
@@ -636,3 +651,58 @@ ggplot() +
   facet_grid(. ~ k)
 
 ggsave(paste0("Figures/error_EV_simpson.png"), width = 25, height = 18, units = "cm", dpi = 300)
+
+
+
+
+
+##################################################################################################
+##################################################################################################
+##################################################################################################
+##########                                                            ############################
+##########   K-fold Cross validation of covariance kernel estimation  ############################
+##########                                                            ############################
+##################################################################################################
+##################################################################################################
+##################################################################################################
+
+p.seq = c(15,25,50,75,100,150)
+p.colors = c("15"  = "#F8766D", "25"  = "#A3A500", "50"  = "#00BF7D", "75"  = "#00B0F6", "100" = "#E76BF3", "150" = "purple")
+n     = 500 
+
+bw.cv.df = data.frame()
+h.simpson = data.frame()
+
+for(i in c(1:6)){
+  for(kk in 1:k){
+    part = paste0("eigfunc_",kk)
+    bw.cv.df = rbind(bw.cv.df, data.frame(readRDS(paste0("Results/eigenvector/cross validated sup error/Simpson_p_",p.seq[i],"_n_",n,"_CV.rds"))[[part]]$h_list, k = factor(paste0("k = ",kk)), p = factor(p.seq[i])))
+    h.simpson = rbind(h.simpson, data.frame(readRDS(paste0("Results/eigenvector/Simpson_p_",p.seq[i],"_n_",n,"_optim.rds"))[[part]]$h_list, k = factor(paste0("k = ",kk)), p = factor(p.seq[i])))
+  }
+}  
+ 
+bw.cv.df  = bw.cv.df  |> group_by(k,p) |> slice_min(mean.sup, n = 1)
+h.simpson = h.simpson |> group_by(k,p) |> slice_min(mean.sup, n = 1)
+bw.cv.df  = data.frame(bw.cv.df, percentage = bw.cv.df$mean.sup/h.simpson$mean.sup)
+
+
+
+ggplot(bw.cv.df, aes(x = n, y = bw.cv, color = p)) +
+  geom_boxplot(position = position_dodge(width = 0.8), size = 1) +
+  labs(x = "n", y = expression("Bandwidth " * (h^{cv}) ), title = "n = 500") +
+  lims(y = c(0,1)) +
+  theme(plot.title = element_text(size =21),
+        legend.text = element_text(size =17),
+        strip.text = element_text(size = 0),
+        legend.title = element_text(size = 20),
+        axis.title.x = element_text(size = 19),     
+        axis.title.y = element_text(size = 19),
+        axis.text.x  = element_text(size = 17),     
+        axis.text.y  = element_text(size = 17)) +
+  scale_color_manual(values = p.colors) +
+  scale_x_discrete(breaks = NULL)
+  #facet_wrap(~ p, ncol = 5)
+
+
+ggsave("Figures/CV_bandwidth_selection.png", width = 18, height = 16, units = "cm", dpi = 300)
+
