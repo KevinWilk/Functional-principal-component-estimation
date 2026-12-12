@@ -255,9 +255,8 @@ k.fold.cv.cov = function(sample, h.seq, deg = 1, K = 5, w.parallel = F){
       train_grp    =        observation.transformation(sample[grp != kk,], grid.type = "less") 
       pred         = eval_weights(w_h, train_grp)
       
-      #estimating sigma^2 on diagonal of kernel estimate
       
-      max(abs((test_grp - pred) ))}))
+      max(abs((test_grp - pred)[!as.logical(diag(p))]))}))
     
     mean(max_diff)}
   
