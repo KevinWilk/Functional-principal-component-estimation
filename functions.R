@@ -224,8 +224,8 @@ cv.sim.cov = function(N, n, p, h.seq,
       
       Y = FDA_observation(n, x.design, f, r.process = r.process, process.arg = process.arg, eps.arg = eps.arg)
       
-      test.Kfold   = lapply(folds, function(f) matrix(observation.transformation(Y[f$test,  , drop = FALSE], grid.type = "full"), p + 1, p + 1 ) )  
-      train.Kfold  = lapply(folds, function(f)        observation.transformation(Y[f$train, , drop = FALSE], grid.type = "less")     )   
+      test.Kfold   = lapply(folds, function(g) matrix(observation.transformation(Y[g$test,  , drop = FALSE], grid.type = "full"), p + 1, p + 1 ) )  
+      train.Kfold  = lapply(folds, function(g)        observation.transformation(Y[g$train, , drop = FALSE], grid.type = "less")     )   
       
       sapply(w.h.list, function(w_h){ mean(sapply(1:K, function(k){ max(abs((test.Kfold[[k]] - eval_weights(w_h, train.Kfold[[k]]))[!as.logical(diag(p + 1))]))} ) )} ) 
       
@@ -233,7 +233,7 @@ cv.sim.cov = function(N, n, p, h.seq,
     
   mean_sup = t(mean_sup)
     
-  return(h.seq[apply(mean_sup, 1, which.min)])
+  return(list(h.min = h.seq[apply(mean_sup, 1, which.min)], sup.error = apply(mean_sup, 1, min)))
     
 }
 
@@ -254,13 +254,16 @@ k.fold.cv.cov = function(sample, h.seq, deg = 1, K = 5, w.parallel = F){
       test_grp     = matrix(observation.transformation(sample[grp == kk,], grid.type = "full"), p , p ) 
       train_grp    =        observation.transformation(sample[grp != kk,], grid.type = "less") 
       pred         = eval_weights(w_h, train_grp)
-      max(abs((test_grp - pred)[!as.logical(diag(p))]))}))
+      
+      #estimating sigma^2 on diagonal of kernel estimate
+      
+      max(abs((test_grp - pred) ))}))
     
     mean(max_diff)}
   
   mean_sup = mean_sup = sapply(h.seq, help)
 
-  return(h.seq[max(which(mean_sup == min(mean_sup)))])
+  return(h.seq[which.min(mean_sup)])
 }
 
 
