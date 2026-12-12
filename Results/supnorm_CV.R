@@ -22,9 +22,9 @@ library(gridExtra)
 source("Mod_biLocPol.R")
 source("functions.R")
 
-###############################################################
-#k = 2 # For k = 1,2: functions of analytical solution ######
-###############################################################
+######################################################
+# For k = 1,2: functions of analytical solution ######
+######################################################
 
 n.seq  = c(50,100,200,350,500)
 p.seq  = c(15,25,50,75,100,125,150)
@@ -46,6 +46,11 @@ bw.list   = readRDS(paste0("Results/covariance/CV_bw_list1.rds"))
 options(future.globals.maxSize = 64 * 1024^3) 
 plan(multisession, workers = 20)               # p > 100 only 20 workers
 
+
+
+#############################
+# supnorm error eigenvector #
+#############################
 
 for(i in 1:7){
 for(j in 1:5){ 
@@ -98,10 +103,10 @@ for(j in 1:5){
 
 
 
+#####################
+#  error eigenvalue #
+#####################
 
-############################
-# supnorm error eigenvalue #
-############################
 for(i in 1:7){
 for(j in 1:5){    
     
