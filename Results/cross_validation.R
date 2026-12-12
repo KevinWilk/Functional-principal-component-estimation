@@ -147,7 +147,7 @@ for(i in c(7)){
 for(j in 1:5){ 
     
     ###########
-    # p = 125 #
+    # p = 150 #
     ###########
   
   bw.sample = cv.sim.cov( N, n.seq[j], p.seq[i], H[[i]], 
