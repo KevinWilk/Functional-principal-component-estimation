@@ -687,6 +687,7 @@ bw.cv.df  = data.frame(bw.cv.df, percentage = bw.cv.df$mean.sup/h.simpson$mean.s
 
 
 
+
 ggplot(bw.cv.df, aes(x = n, y = bw.cv, color = p)) +
   geom_boxplot(position = position_dodge(width = 0.8), size = 1) +
   labs(x = "n", y = expression("Bandwidth " * (h^{cv}) ), title = "n = 500") +
