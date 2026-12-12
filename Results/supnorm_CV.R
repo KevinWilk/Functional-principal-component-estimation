@@ -29,7 +29,6 @@ source("functions.R")
 n.seq  = c(50,100,200,350,500)
 p.seq  = c(15,25,50,75,100,125,150)
 p.eval = 200 #(for Simpson rule)
-n      = 500
 N      = 1000 # number of repitions  
 
 # Parameter OU Process
