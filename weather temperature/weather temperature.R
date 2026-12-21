@@ -109,8 +109,8 @@ for(kk in 1:3){
   
   n = dim(jan.data)[1]
   jan.mb.sample = as.matrix(readRDS(paste0("weather temperature/Results/jan.mb.rds"))$eig.vec[[part]])
-  jan.sgn       = sign(pcbf.jan.est[,kk] %*% jan.mb.sample)
-  jan.mb.sample = as.vector(jan.sgn) * jan.mb.sample
+  jan.sgn       = sign(drop(pcbf.jan.est[,kk] %*% jan.mb.sample))
+  jan.mb.sample = sweep(jan.mb.sample, 2, jan.sgn, `*`)
   jan.mb.sd     = apply(jan.mb.sample,1,sd)
   jan.mb.q      = quantile( apply(abs(jan.mb.sample - pcbf.jan.est[,kk])/jan.mb.sd, 2, max), probs = 0.95, type = 2)
   jan.crit.val  = c(jan.crit.val,jan.mb.q * jan.mb.sd )
@@ -118,8 +118,8 @@ for(kk in 1:3){
   
   n = dim(aug.data)[1]
   aug.mb.sample = as.matrix(readRDS(paste0("weather temperature/Results/aug.mb.rds"))$eig.vec[[part]])
-  aug.sgn       = sign(pcbf.aug.est[,kk] %*% aug.mb.sample)
-  aug.mb.sample = as.vector(aug.sgn) * aug.mb.sample
+  aug.sgn       = sign(drop(pcbf.aug.est[,kk] %*% aug.mb.sample))
+  aug.mb.sample = sweep(aug.mb.sample, 2, aug.sgn, `*`)
   aug.mb.sd     = apply(aug.mb.sample,1,sd)
   aug.mb.q      = quantile( apply(abs(aug.mb.sample - pcbf.aug.est[,kk])/aug.mb.sd, 2, max), probs = 0.95, type = 2)
   aug.crit.val  = c(aug.crit.val,aug.mb.q * aug.mb.sd )
@@ -246,8 +246,8 @@ for(kk in 1:3){
   
   n = dim(jan.data)[1]
   jan.mb.sample = as.matrix(readRDS(paste0("weather temperature/Results/jan.mb.LR.rds"))$eig.vec[[part]])
-  jan.sgn       = sign(pcbf.jan.est[,kk] %*% jan.mb.sample)
-  jan.mb.sample = as.vector(jan.sgn) * jan.mb.sample
+  jan.sgn       = sign(drop(pcbf.jan.est[,kk] %*% jan.mb.sample))
+  jan.mb.sample = sweep(jan.mb.sample, 2, jan.sgn, `*`)
   jan.mb.sd     = apply(jan.mb.sample,1,sd)
   jan.mb.q      = quantile( apply(abs(jan.mb.sample - pcbf.jan.est[,kk])/jan.mb.sd, 2, max), probs = 0.95, type = 2)
   jan.crit.val  = c(jan.crit.val,jan.mb.q * jan.mb.sd )
@@ -255,8 +255,8 @@ for(kk in 1:3){
   
   n = dim(aug.data)[1]
   aug.mb.sample = as.matrix(readRDS(paste0("weather temperature/Results/aug.mb.LR.rds"))$eig.vec[[part]])
-  aug.sgn       = sign(pcbf.aug.est[,kk] %*% aug.mb.sample)
-  aug.mb.sample = as.vector(aug.sgn) * aug.mb.sample
+  aug.sgn       = sign(drop(pcbf.aug.est[,kk] %*% aug.mb.sample))
+  aug.mb.sample = sweep(aug.mb.sample, 2, aug.sgn, `*`)
   aug.mb.sd     = apply(aug.mb.sample,1,sd)
   aug.mb.q      = quantile( apply(abs(aug.mb.sample - pcbf.aug.est[,kk])/aug.mb.sd, 2, max), probs = 0.95, type = 2)
   aug.crit.val  = c(aug.crit.val,aug.mb.q * aug.mb.sd )
@@ -389,8 +389,8 @@ for(kk in 1:3){
   
   n = dim(jan.data)[1]
   jan.mb.sample = as.matrix(readRDS(paste0("weather temperature/Results/jan.mb.LR.NoBartlett.rds"))$eig.vec[[part]])
-  jan.sgn       = sign(pcbf.jan.est[,kk] %*% jan.mb.sample)
-  jan.mb.sample = as.vector(jan.sgn) * jan.mb.sample
+  jan.sgn       = sign(drop(pcbf.jan.est[,kk] %*% jan.mb.sample))
+  jan.mb.sample = sweep(jan.mb.sample, 2, jan.sgn, `*`)
   jan.mb.sd     = apply(jan.mb.sample,1,sd)
   jan.mb.q      = quantile( apply(abs(jan.mb.sample - pcbf.jan.est[,kk])/jan.mb.sd, 2, max), probs = 0.95, type = 2)
   jan.crit.val  = c(jan.crit.val,jan.mb.q * jan.mb.sd )
@@ -398,8 +398,8 @@ for(kk in 1:3){
   
   n = dim(aug.data)[1]
   aug.mb.sample = as.matrix(readRDS(paste0("weather temperature/Results/aug.mb.LR.NoBartlett.rds"))$eig.vec[[part]])
-  aug.sgn       = sign(pcbf.aug.est[,kk] %*% aug.mb.sample)
-  aug.mb.sample = as.vector(aug.sgn) * aug.mb.sample
+  aug.sgn       = sign(drop(pcbf.aug.est[,kk] %*% aug.mb.sample))
+  aug.mb.sample = sweep(aug.mb.sample, 2, aug.sgn, `*`)
   aug.mb.sd     = apply(aug.mb.sample,1,sd)
   aug.mb.q      = quantile( apply(abs(aug.mb.sample - pcbf.aug.est[,kk])/aug.mb.sd, 2, max), probs = 0.95, type = 2)
   aug.crit.val  = c(aug.crit.val,aug.mb.q * aug.mb.sd )
