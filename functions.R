@@ -315,7 +315,6 @@ k.fold.cv.cov = function(sample, h.seq, deg = 1, K = 5, w.parallel = F){
 
 ### Multiplier Bootstrap
 
-
 mb.PCBF = function(N, sample, block.n, list.weights, cov.est, quadrature = "trapezoidal", k.max = 1, dependent = F, periodic = F, m = NA, max.lag = 0){
   
   if(length(list.weights) != (max.lag + 1) ){ stop(paste0("length of long-run kernel weights list must be ",max.lag + 1)) }
@@ -336,6 +335,29 @@ mb.PCBF = function(N, sample, block.n, list.weights, cov.est, quadrature = "trap
     eig.vec.est = result.est$vectors[,1:k.max] * sqrt(quad.w) 
     eig.vec.est = as.matrix(cov.est   %*% ( eig.vec.est  %*% diag(1/eig.val.est, k.max)) ) 
     
+    
+    if(periodic == T){
+      
+      if(is.na(m)){m = p - 1}
+      map = ((1:p) - 1) %% m + 1
+      
+      sample.means = vapply(1:m,function(g) mean(unlist(sample[, which(map == g)]), na.rm = T),numeric(1))[map]
+      
+    }else{
+      sample.means = colMeans(sample, na.rm = T)  
+    }
+    
+    # lag 0 summands for multiplier bootstrap: centered products (X_i - Xbar)(X_i - Xbar)^T - minus their mean
+    sample.c  = sweep(as.matrix(sample), 2, sample.means)          
+    sample.2  = do.call(cbind, lapply(1:n, function(i) as.vector(tcrossprod(sample.c[i,]))))
+    sample.c = sample.2 - rowMeans(sample.2, na.rm = TRUE)
+    
+    yr = rep(seq_along(block.n), block.n)
+    stopifnot(length(yr) == n)
+    
+    J  = length(block.n)
+    wt = 1 / (J * (block.n[yr] - 1))
+    
     #multiplier bootstrap repetition
     sample.mb = future_replicate(N, {
       
@@ -351,37 +373,23 @@ mb.PCBF = function(N, sample, block.n, list.weights, cov.est, quadrature = "trap
         q.n  = 1/(2*L-1)
         
         kern.n  = sapply(-L :L,   function(h) k1(h, n, ln.func)) 
-
+        
         mult.block = function(block.len, L, q, kern){
           w = rnorm(block.len + 2*L, mean = 0, sd = 1/sqrt(q))                 
           as.numeric(stats::filter(w, kern, sides = 1))[length(kern):(length(kern) + block.len - 1)]
         }
         
         g_n  = unlist(lapply(block.n,  function(l) mult.block(l, L,  q.n,   kern.n)))
-
+        
       }else{g_n  = rnorm(n)}
       
       
-      # Multiplier Bootstrap bei cov.est 
-      
-      if(periodic == T){
-        
-        if(is.na(m)){m = p - 1}
-        map = ((1:p) - 1) %% m + 1
-        
-        sample.means = vapply(1:m,function(g) mean(unlist(sample[, which(map == g)]), na.rm = T),numeric(1))[map]
-        
-      }else{
-        sample.means = colMeans(sample, na.rm = T)  
-      }
       
       # centered observations for multiplier bootstrap
       sample = sweep(as.matrix(sample), 2, sample.means)
       
       # lag 0 kernel terms #####################################################################################################################################
-      sample.2    = do.call(cbind, lapply( lapply(1:n, function(i) tcrossprod(unlist( sample[i,]), unlist(sample[i,])) ), as.vector)) 
-      multipliers = do.call(cbind,lapply(1:n, function(i)as.vector(tcrossprod(g_n[i] * (numeric(p) + 1), numeric(p) + 1))))                                         
-      Z           = (sample.2) * multipliers   
+      Z = sweep(sample.c, 2, g_n, `*`)
       
       Z.mean =  Z |>
         apply(1, function(x){
@@ -407,21 +415,18 @@ mb.PCBF = function(N, sample, block.n, list.weights, cov.est, quadrature = "trap
       # lag b>0 kernel term ####################################################################################################################################
       if(max.lag > 0){
         for(b in 1:max.lag){
-          sample1.lag = do.call(cbind, lapply(lapply(1:(n - abs(b)), function(i) tcrossprod(unlist(sample[i,]), unlist(sample[i+abs(b),]))), as.vector))     
-          sample2.lag = do.call(cbind, lapply(lapply((abs(b)+1):n,   function(i) tcrossprod(unlist(sample[i,]), unlist(sample[i-abs(b),]))), as.vector))
           
-          multipliers.1 = do.call(cbind,lapply(1:(n - abs(b)), function(i)as.vector(tcrossprod(g_n[i] * (numeric(p) + 1), numeric(p) + 1))))
-          multipliers.2 = do.call(cbind,lapply((abs(b)+1):n,   function(i)as.vector(tcrossprod(g_n[i] * (numeric(p) + 1), numeric(p) + 1))))
+          i1 = which(yr[1:(n - b)] == yr[(1 + b):n])
+          i2 = i1 + b
           
-          Z1 = ( sample1.lag ) * multipliers.1      
-          Z2 = ( sample2.lag ) * multipliers.2                                           
+          sample1.lag = do.call(cbind, lapply(i1, function(i) as.vector(tcrossprod(sample[i,], sample[i + b,]))))
+          sample2.lag = do.call(cbind, lapply(i2, function(i) as.vector(tcrossprod(sample[i,], sample[i - b,]))))
           
-          Z1.mean =  Z1 |>
-            apply(1, function(x){
-              sum(x, na.rm = T)/(n - 1 - sum(is.na(x)))})                                        
-          Z2.mean =  Z2 |>
-            apply(1, function(x){
-              sum(x, na.rm = T)/(n - 1 - sum(is.na(x)))})
+          sample1.lag = sample1.lag - rowMeans(sample1.lag, na.rm = TRUE)   
+          sample2.lag = sample2.lag - rowMeans(sample2.lag, na.rm = TRUE)
+          
+          Z1.mean = rowSums(sweep(sample1.lag, 2, g_n[i1] * wt[i1], `*`), na.rm = TRUE)
+          Z2.mean = rowSums(sweep(sample2.lag, 2, g_n[i2] * wt[i2], `*`), na.rm = TRUE)                                          
           
           if(periodic == T){
             col = rep(1:p, each = p)
